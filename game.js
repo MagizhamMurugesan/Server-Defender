@@ -208,22 +208,30 @@
     const conservedCount = resources.firewall + resources.shield + resources.antivirus;
     const serverBonus = protectedCount * 100;
     const resourceBonus = conservedCount * 50;
-    score += serverBonus + resourceBonus;
+    const timeBonus = Math.max(0, Math.ceil(20 - waveTimer)) * 10;
+    score += serverBonus + resourceBonus + timeBonus;
     updateHud();
+
+    const titleEl = levelcompleteOverlay.querySelector('h2');
+    if (titleEl) titleEl.textContent = `LEVEL ${wave} COMPLETED`;
+    nextLevelBtn.textContent = `CONTINUE TO LEVEL ${wave + 1}`;
 
     levelSummaryEl.innerHTML =
       `Protected Servers Bonus: <strong>+${serverBonus}</strong> (${protectedCount} servers)<br />` +
       `Conserved Resources Bonus: <strong>+${resourceBonus}</strong> (${conservedCount} left)<br />` +
+      `Time Bonus: <strong>+${timeBonus}</strong><br />` +
       `Total Score: <strong>${score}</strong>`;
     levelcompleteOverlay.classList.remove('hidden');
   }
 
-  function startLevel2() {
-    wave = 2;
+  function startNextLevel() {
+    wave += 1;
     waveTimer = 0;
-    resources = { firewall: 1, shield: 1, antivirus: 1 };
+    resources = wave === 2
+      ? { firewall: 1, shield: 1, antivirus: 1 }
+      : { firewall: 2, shield: 2, antivirus: 2 };
     selectedResource = null;
-    initServers(2);
+    initServers(wave);
     resourceSprites = [];
     projectiles = [];
     enemies = [];
@@ -494,15 +502,12 @@
     if (wave > 1 || level1Step === 3) {
       waveTimer += dt;
       if (waveTimer >= 20) {
-        if (wave === 1) {
+        if (wave === 1 || wave === 2) {
           triggerLevelComplete();
           return;
         }
         wave += 1;
         waveTimer = 0;
-        if (wave === 3) {
-          initServers(3);
-        }
       }
     }
 
@@ -532,10 +537,11 @@
       rs.x += rs.vx * dt;
       rs.y += rs.vy * dt;
 
-      // Static obstacle & dynamic hazard collision
+      // Static obstacle & dynamic hazard collision -> failed protection attempt (-25 pts)
       let blocked = false;
       for (const obs of [...obstacles, ...hazards]) {
         if (circleRectCollide(rs.x, rs.y, rs.radius, obs)) {
+          score = Math.max(0, score - 25);
           spawnParticles(rs.x, rs.y, '#f43f5e', 10);
           resourceSprites.splice(i, 1);
           blocked = true;
@@ -544,7 +550,7 @@
       }
       if (blocked) continue;
 
-      // Target server collision -> complete allocation & update protection status
+      // Target server collision -> complete allocation & update protection status (+50 pts)
       const s = rs.targetServer;
       if (s.hp > 0 && Math.hypot(rs.x - s.x, rs.y - s.y) <= rs.radius + s.radius) {
         if (rs.type === 'firewall') {
@@ -555,6 +561,7 @@
         } else if (rs.type === 'antivirus') {
           s.hp = Math.min(s.maxHp, s.hp + 60);
         }
+        score += 50;
         spawnParticles(s.x, s.y, rs.color, 14);
         resourceSprites.splice(i, 1);
       }
@@ -1074,7 +1081,7 @@
   });
   resumeBtn.addEventListener('click', togglePause);
   restartBtn.addEventListener('click', startGame);
-  nextLevelBtn.addEventListener('click', startLevel2);
+  nextLevelBtn.addEventListener('click', startNextLevel);
 
   // Initial render
   lastTime = performance.now();
