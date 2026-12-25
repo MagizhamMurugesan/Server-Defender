@@ -371,7 +371,8 @@
   }
 
   function drawGrid() {
-    ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+    // Subtle digital grid
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
     ctx.lineWidth = 1;
     const step = 40;
 
@@ -386,6 +387,43 @@
       ctx.moveTo(0, y);
       ctx.lineTo(canvas.width, y);
       ctx.stroke();
+    }
+
+    // Radar / firewall perimeter rings around the core
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.setLineDash([6, 8]);
+    [120, 220, 320].forEach((r) => {
+      ctx.beginPath();
+      ctx.arc(CENTER_X, CENTER_Y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // Server rack silhouettes on left and right edges
+    const now = performance.now() * 0.003;
+    const rackPositions = [60, 210, 360, 490];
+    rackPositions.forEach((y, idx) => {
+      drawServerRack(14, y, idx, now);
+      drawServerRack(canvas.width - 42, y, idx + 4, now);
+    });
+  }
+
+  function drawServerRack(x, y, seed, time) {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+    ctx.lineWidth = 1;
+    ctx.fillRect(x, y, 28, 70);
+    ctx.strokeRect(x, y, 28, 70);
+
+    // Server blade slots & blinking status LEDs
+    for (let row = 0; row < 4; row++) {
+      const slotY = y + 10 + row * 15;
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+      ctx.fillRect(x + 4, slotY, 20, 8);
+
+      const blink = Math.sin(time + seed * 1.7 + row * 2.3) > 0.2;
+      ctx.fillStyle = blink ? 'rgba(56, 189, 248, 0.85)' : 'rgba(56, 189, 248, 0.2)';
+      ctx.fillRect(x + 6, slotY + 2, 3, 3);
     }
   }
 
