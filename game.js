@@ -634,6 +634,20 @@
     ctx.save();
     ctx.translate(s.x, s.y);
 
+    // Hover highlight when a security resource is selected
+    const isHovered =
+      selectedResource &&
+      alive &&
+      Math.hypot(mouse.x - s.x, mouse.y - s.y) <= s.radius + 10;
+
+    if (isHovered) {
+      ctx.beginPath();
+      ctx.arc(0, 0, s.radius + 12, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
     // Protection aura: solid cyan/emerald shield vs dashed amber/red exposed ring
     ctx.beginPath();
     ctx.arc(0, 0, s.radius + 7, 0, Math.PI * 2);
