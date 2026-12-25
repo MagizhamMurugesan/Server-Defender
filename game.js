@@ -31,6 +31,9 @@
   const creditsOverlay = document.getElementById('credits-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
   const gameoverOverlay = document.getElementById('gameover-overlay');
+  const gameoverReasonEl = document.getElementById('gameover-reason');
+  const victoryOverlay = document.getElementById('victory-overlay');
+  const victoryScoreEl = document.getElementById('victory-score');
   const levelcompleteOverlay = document.getElementById('levelcomplete-overlay');
   const levelSummaryEl = document.getElementById('level-summary');
   const finalScoreEl = document.getElementById('final-score');
@@ -43,6 +46,7 @@
   const creditsBackBtn = document.getElementById('credits-back-btn');
   const resumeBtn = document.getElementById('resume-btn');
   const restartBtn = document.getElementById('restart-btn');
+  const victoryRestartBtn = document.getElementById('victory-restart-btn');
   const nextLevelBtn = document.getElementById('next-level-btn');
   const muteBtn = document.getElementById('mute-btn');
 
@@ -260,6 +264,8 @@
     startOverlay.classList.add('hidden');
     pauseOverlay.classList.add('hidden');
     gameoverOverlay.classList.add('hidden');
+    victoryOverlay.classList.add('hidden');
+    levelcompleteOverlay.classList.add('hidden');
     lastTime = performance.now();
   }
 
@@ -314,9 +320,17 @@
     updateHud();
   }
 
-  function triggerGameOver() {
+  function triggerVictory() {
+    Sound.playLevelComplete();
+    state = 'victory';
+    victoryScoreEl.textContent = score;
+    victoryOverlay.classList.remove('hidden');
+  }
+
+  function triggerGameOver(reason = 'Server core health reached zero.') {
     Sound.playGameOver();
     state = 'gameover';
+    gameoverReasonEl.textContent = reason;
     finalScoreEl.textContent = score;
     finalWaveEl.textContent = wave;
     gameoverOverlay.classList.remove('hidden');
@@ -577,8 +591,20 @@
     if (wave > 1 || level1Step === 3) {
       waveTimer += dt;
       if (waveTimer >= 20) {
-        if (wave === 1 || wave === 2) {
+        const aliveServers = servers.filter((s) => s.hp > 0);
+        const allProtected = aliveServers.length > 0 && aliveServers.every((s) => s.protected);
+
+        if (!allProtected) {
+          triggerGameOver('Time expired before all servers were protected.');
+          return;
+        }
+
+        if (wave === 1) {
           triggerLevelComplete();
+          return;
+        }
+        if (wave === 2) {
+          triggerVictory();
           return;
         }
         wave += 1;
@@ -1159,6 +1185,7 @@
   });
   resumeBtn.addEventListener('click', togglePause);
   restartBtn.addEventListener('click', startGame);
+  victoryRestartBtn.addEventListener('click', startGame);
   nextLevelBtn.addEventListener('click', startNextLevel);
 
   // Initial render

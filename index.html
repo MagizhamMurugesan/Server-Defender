@@ -114,9 +114,17 @@
       </div>
 
       <div id="gameover-overlay" class="overlay hidden">
-        <h2 class="danger">CORE BREACHED</h2>
-        <p class="subtitle">Final Score: <span id="final-score">0</span> &bull; Wave Reached: <span id="final-wave">1</span></p>
-        <button id="restart-btn" class="btn">REBOOT SERVER</button>
+        <h2 class="danger">GAME OVER</h2>
+        <p id="gameover-reason" class="subtitle"></p>
+        <p class="subtitle">Final Score: <span id="final-score">0</span> &bull; Level Reached: <span id="final-wave">1</span></p>
+        <button id="restart-btn" class="btn">RESTART GAME</button>
+      </div>
+
+      <div id="victory-overlay" class="overlay hidden">
+        <div class="security-badge">MISSION ACCOMPLISHED</div>
+        <h2>VICTORY</h2>
+        <p class="subtitle">All server protection objectives completed!<br />Final Score: <span id="victory-score">0</span></p>
+        <button id="victory-restart-btn" class="btn">PLAY AGAIN</button>
       </div>
 
       <div id="levelcomplete-overlay" class="overlay hidden">
