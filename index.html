@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Server Defender</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-wrapper">
+    <header class="hud">
+      <div class="hud-item">
+        <span class="hud-label">INTEGRITY</span>
+        <div class="health-bar">
+          <div id="health-fill" class="health-fill"></div>
+        </div>
+        <span id="health-text" class="hud-value">100%</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">WAVE</span>
+        <span id="wave-text" class="hud-value">1</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">SCORE</span>
+        <span id="score-text" class="hud-value">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">EMP [SPACE]</span>
+        <span id="emp-text" class="hud-value ready">READY</span>
+      </div>
+    </header>
+
+    <div class="canvas-container">
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+      <div id="start-overlay" class="overlay">
+        <h1>SERVER DEFENDER</h1>
+        <p class="subtitle">Protect the central server core from incoming cyber threats.</p>
+        <ul class="controls-list">
+          <li><strong>Mouse</strong> &mdash; Aim turret</li>
+          <li><strong>Left Click (Hold)</strong> &mdash; Fire firewall pulses</li>
+          <li><strong>Space</strong> &mdash; Trigger EMP shockwave</li>
+          <li><strong>P / Esc</strong> &mdash; Pause game</li>
+        </ul>
+        <button id="start-btn" class="btn">INITIALIZE DEFENSE</button>
+      </div>
+
+      <div id="pause-overlay" class="overlay hidden">
+        <h2>SYSTEM PAUSED</h2>
+        <p class="subtitle">Press P or Esc to resume</p>
+        <button id="resume-btn" class="btn">RESUME</button>
+      </div>
+
+      <div id="gameover-overlay" class="overlay hidden">
+        <h2 class="danger">CORE BREACHED</h2>
+        <p class="subtitle">Final Score: <span id="final-score">0</span> &bull; Wave Reached: <span id="final-wave">1</span></p>
+        <button id="restart-btn" class="btn">REBOOT SERVER</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

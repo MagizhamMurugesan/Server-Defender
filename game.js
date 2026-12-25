@@ -1,0 +1,531 @@
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // HUD elements
+  const healthFill = document.getElementById('health-fill');
+  const healthText = document.getElementById('health-text');
+  const waveText = document.getElementById('wave-text');
+  const scoreText = document.getElementById('score-text');
+  const empText = document.getElementById('emp-text');
+
+  // Overlays & buttons
+  const startOverlay = document.getElementById('start-overlay');
+  const pauseOverlay = document.getElementById('pause-overlay');
+  const gameoverOverlay = document.getElementById('gameover-overlay');
+  const finalScoreEl = document.getElementById('final-score');
+  const finalWaveEl = document.getElementById('final-wave');
+
+  const startBtn = document.getElementById('start-btn');
+  const resumeBtn = document.getElementById('resume-btn');
+  const restartBtn = document.getElementById('restart-btn');
+
+  const CENTER_X = canvas.width / 2;
+  const CENTER_Y = canvas.height / 2;
+
+  // Game state
+  let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
+  let lastTime = 0;
+  let score = 0;
+  let wave = 1;
+  let waveTimer = 0;
+  let spawnTimer = 0;
+
+  // Input state
+  const mouse = { x: CENTER_X, y: CENTER_Y - 100, down: false };
+
+  // Server Core
+  const core = {
+    x: CENTER_X,
+    y: CENTER_Y,
+    radius: 28,
+    maxHp: 100,
+    hp: 100,
+    angle: 0,
+    fireCooldown: 0,
+    fireRate: 0.14, // seconds between shots
+    empCooldown: 0,
+    empMaxCooldown: 10,
+  };
+
+  // Entities
+  let projectiles = [];
+  let enemies = [];
+  let particles = [];
+  let shockwaves = [];
+
+  const ENEMY_TYPES = {
+    virus: {
+      radius: 14,
+      speed: 75,
+      hp: 20,
+      damage: 10,
+      score: 10,
+      color: '#f43f5e',
+    },
+    packet: {
+      radius: 10,
+      speed: 135,
+      hp: 10,
+      damage: 6,
+      score: 15,
+      color: '#f59e0b',
+    },
+    trojan: {
+      radius: 22,
+      speed: 45,
+      hp: 65,
+      damage: 20,
+      score: 35,
+      color: '#a855f7',
+    },
+  };
+
+  function resetGame() {
+    score = 0;
+    wave = 1;
+    waveTimer = 0;
+    spawnTimer = 0.5;
+
+    core.hp = core.maxHp;
+    core.fireCooldown = 0;
+    core.empCooldown = 0;
+
+    projectiles = [];
+    enemies = [];
+    particles = [];
+    shockwaves = [];
+
+    updateHud();
+  }
+
+  function startGame() {
+    resetGame();
+    state = 'playing';
+    startOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    lastTime = performance.now();
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      pauseOverlay.classList.remove('hidden');
+    } else if (state === 'paused') {
+      state = 'playing';
+      pauseOverlay.classList.add('hidden');
+      lastTime = performance.now();
+    }
+  }
+
+  function triggerGameOver() {
+    state = 'gameover';
+    finalScoreEl.textContent = score;
+    finalWaveEl.textContent = wave;
+    gameoverOverlay.classList.remove('hidden');
+  }
+
+  function spawnEnemy() {
+    const edge = Math.floor(Math.random() * 4);
+    let x, y;
+    const margin = 30;
+
+    if (edge === 0) {
+      x = Math.random() * canvas.width;
+      y = -margin;
+    } else if (edge === 1) {
+      x = canvas.width + margin;
+      y = Math.random() * canvas.height;
+    } else if (edge === 2) {
+      x = Math.random() * canvas.width;
+      y = canvas.height + margin;
+    } else {
+      x = -margin;
+      y = Math.random() * canvas.height;
+    }
+
+    // Choose enemy type based on wave
+    const roll = Math.random();
+    let typeKey = 'virus';
+    if (wave >= 2 && roll < 0.28) {
+      typeKey = 'packet';
+    } else if (wave >= 3 && roll > 0.82) {
+      typeKey = 'trojan';
+    }
+
+    const template = ENEMY_TYPES[typeKey];
+    const speedScale = 1 + (wave - 1) * 0.06;
+
+    enemies.push({
+      x,
+      y,
+      radius: template.radius,
+      speed: template.speed * speedScale,
+      hp: template.hp,
+      maxHp: template.hp,
+      damage: template.damage,
+      score: template.score,
+      color: template.color,
+      type: typeKey,
+    });
+  }
+
+  function fireProjectile() {
+    const speed = 520;
+    const muzzleDist = core.radius + 10;
+    const vx = Math.cos(core.angle) * speed;
+    const vy = Math.sin(core.angle) * speed;
+
+    projectiles.push({
+      x: core.x + Math.cos(core.angle) * muzzleDist,
+      y: core.y + Math.sin(core.angle) * muzzleDist,
+      vx,
+      vy,
+      radius: 4,
+      damage: 10,
+      color: '#38bdf8',
+    });
+  }
+
+  function triggerEmp() {
+    if (core.empCooldown > 0 || state !== 'playing') return;
+
+    core.empCooldown = core.empMaxCooldown;
+    shockwaves.push({
+      x: core.x,
+      y: core.y,
+      radius: core.radius,
+      maxRadius: 280,
+      alpha: 1,
+    });
+
+    // Damage or destroy enemies within EMP radius
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      const dist = Math.hypot(e.x - core.x, e.y - core.y);
+      if (dist <= 280) {
+        e.hp -= 40;
+        spawnParticles(e.x, e.y, e.color, 6);
+        if (e.hp <= 0) {
+          score += e.score;
+          spawnParticles(e.x, e.y, e.color, 12);
+          enemies.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 40 + Math.random() * 140;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 2 + Math.random() * 2.5,
+        color,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+      });
+    }
+  }
+
+  function updateHud() {
+    const hpPct = Math.max(0, Math.round((core.hp / core.maxHp) * 100));
+    healthFill.style.width = `${hpPct}%`;
+    healthText.textContent = `${hpPct}%`;
+
+    if (hpPct > 50) {
+      healthFill.style.background = 'linear-gradient(90deg, #10b981, #34d399)';
+    } else if (hpPct > 25) {
+      healthFill.style.background = 'linear-gradient(90deg, #d97706, #f59e0b)';
+    } else {
+      healthFill.style.background = 'linear-gradient(90deg, #e11d48, #f43f5e)';
+    }
+
+    waveText.textContent = wave;
+    scoreText.textContent = score;
+
+    if (core.empCooldown <= 0) {
+      empText.textContent = 'READY';
+      empText.className = 'hud-value ready';
+    } else {
+      empText.textContent = `${Math.ceil(core.empCooldown)}s`;
+      empText.className = 'hud-value cooldown';
+    }
+  }
+
+  function update(dt) {
+    // Aim turret toward mouse
+    core.angle = Math.atan2(mouse.y - core.y, mouse.x - core.x);
+
+    // Cooldowns
+    if (core.fireCooldown > 0) core.fireCooldown -= dt;
+    if (core.empCooldown > 0) core.empCooldown = Math.max(0, core.empCooldown - dt);
+
+    if (mouse.down && core.fireCooldown <= 0) {
+      fireProjectile();
+      core.fireCooldown = core.fireRate;
+    }
+
+    // Wave progression (every 20 seconds)
+    waveTimer += dt;
+    if (waveTimer >= 20) {
+      wave += 1;
+      waveTimer = 0;
+    }
+
+    // Enemy spawning
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnEnemy();
+      const baseInterval = Math.max(0.32, 1.4 - (wave - 1) * 0.12);
+      spawnTimer = baseInterval * (0.75 + Math.random() * 0.5);
+    }
+
+    // Update projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      if (
+        p.x < -20 ||
+        p.x > canvas.width + 20 ||
+        p.y < -20 ||
+        p.y > canvas.height + 20
+      ) {
+        projectiles.splice(i, 1);
+      }
+    }
+
+    // Update enemies & collisions
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      const angle = Math.atan2(core.y - e.y, core.x - e.x);
+      e.x += Math.cos(angle) * e.speed * dt;
+      e.y += Math.sin(angle) * e.speed * dt;
+
+      // Check collision with core
+      const distToCore = Math.hypot(e.x - core.x, e.y - core.y);
+      if (distToCore < e.radius + core.radius) {
+        core.hp -= e.damage;
+        spawnParticles(e.x, e.y, e.color, 14);
+        enemies.splice(i, 1);
+
+        if (core.hp <= 0) {
+          core.hp = 0;
+          updateHud();
+          triggerGameOver();
+          return;
+        }
+        continue;
+      }
+
+      // Check collision with projectiles
+      for (let j = projectiles.length - 1; j >= 0; j--) {
+        const p = projectiles[j];
+        const dist = Math.hypot(e.x - p.x, e.y - p.y);
+        if (dist < e.radius + p.radius) {
+          e.hp -= p.damage;
+          projectiles.splice(j, 1);
+          spawnParticles(p.x, p.y, '#38bdf8', 4);
+
+          if (e.hp <= 0) {
+            score += e.score;
+            spawnParticles(e.x, e.y, e.color, 12);
+            enemies.splice(i, 1);
+            break;
+          }
+        }
+      }
+    }
+
+    // Update shockwaves
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.radius += 520 * dt;
+      sw.alpha = 1 - sw.radius / sw.maxRadius;
+      if (sw.radius >= sw.maxRadius) {
+        shockwaves.splice(i, 1);
+      }
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        particles.splice(i, 1);
+      }
+    }
+
+    updateHud();
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+    ctx.lineWidth = 1;
+    const step = 40;
+
+    for (let x = 0; x <= canvas.width; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= canvas.height; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
+  }
+
+  function drawCore() {
+    ctx.save();
+    ctx.translate(core.x, core.y);
+
+    // Outer glow ring
+    ctx.beginPath();
+    ctx.arc(0, 0, core.radius + 8, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Turret barrel
+    ctx.save();
+    ctx.rotate(core.angle);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(0, -5, core.radius + 12, 10);
+    ctx.restore();
+
+    // Core body
+    ctx.beginPath();
+    ctx.arc(0, 0, core.radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.stroke();
+
+    // Inner core node
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawGrid();
+
+    // Shockwaves
+    for (const sw of shockwaves) {
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(52, 211, 153, ${Math.max(0, sw.alpha)})`;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
+    // Projectiles
+    for (const p of projectiles) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.fill();
+    }
+
+    // Enemies
+    for (const e of enemies) {
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+      ctx.fillStyle = e.color;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#050811';
+      ctx.stroke();
+
+      // Health bar for damaged trojans
+      if (e.hp < e.maxHp) {
+        const barW = e.radius * 2;
+        const barH = 4;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(e.x - e.radius, e.y - e.radius - 8, barW, barH);
+        ctx.fillStyle = '#34d399';
+        ctx.fillRect(
+          e.x - e.radius,
+          e.y - e.radius - 8,
+          barW * (e.hp / e.maxHp),
+          barH
+        );
+      }
+    }
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+      ctx.fillStyle = pt.color;
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    drawCore();
+  }
+
+  function gameLoop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+    lastTime = timestamp;
+
+    if (state === 'playing') {
+      update(dt);
+    }
+    draw();
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  // Event listeners
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) mouse.down = true;
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) mouse.down = false;
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      triggerEmp();
+    } else if (e.code === 'KeyP' || e.code === 'Escape') {
+      togglePause();
+    }
+  });
+
+  startBtn.addEventListener('click', startGame);
+  resumeBtn.addEventListener('click', togglePause);
+  restartBtn.addEventListener('click', startGame);
+
+  // Initial render
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+})();
