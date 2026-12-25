@@ -8,7 +8,9 @@
   const healthFill = document.getElementById('health-fill');
   const healthText = document.getElementById('health-text');
   const waveText = document.getElementById('wave-text');
+  const timeText = document.getElementById('time-text');
   const scoreText = document.getElementById('score-text');
+  const protectionText = document.getElementById('protection-text');
   const empText = document.getElementById('emp-text');
 
   // Resource HUD elements
@@ -295,7 +297,18 @@
     }
 
     waveText.textContent = wave;
+    timeText.textContent = `${Math.max(0, Math.ceil(20 - waveTimer))}s`;
     scoreText.textContent = score;
+
+    const aliveServers = servers.filter((s) => s.hp > 0);
+    const protectedCount = aliveServers.filter((s) => s.protected).length;
+    protectionText.textContent = `${protectedCount}/${aliveServers.length} PROTECTED`;
+    protectionText.className =
+      protectedCount === aliveServers.length && aliveServers.length > 0
+        ? 'hud-value ready'
+        : protectedCount > 0
+        ? 'hud-value'
+        : 'hud-value cooldown';
 
     if (core.empCooldown <= 0) {
       empText.textContent = 'READY';
