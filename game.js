@@ -31,6 +31,8 @@
   const creditsOverlay = document.getElementById('credits-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
   const gameoverOverlay = document.getElementById('gameover-overlay');
+  const levelcompleteOverlay = document.getElementById('levelcomplete-overlay');
+  const levelSummaryEl = document.getElementById('level-summary');
   const finalScoreEl = document.getElementById('final-score');
   const finalWaveEl = document.getElementById('final-wave');
 
@@ -41,6 +43,7 @@
   const creditsBackBtn = document.getElementById('credits-back-btn');
   const resumeBtn = document.getElementById('resume-btn');
   const restartBtn = document.getElementById('restart-btn');
+  const nextLevelBtn = document.getElementById('next-level-btn');
 
   const CENTER_X = canvas.width / 2;
   const CENTER_Y = canvas.height / 2;
@@ -181,6 +184,37 @@
       pauseOverlay.classList.add('hidden');
       lastTime = performance.now();
     }
+  }
+
+  function triggerLevelComplete() {
+    state = 'levelcomplete';
+    const protectedCount = servers.filter((s) => s.hp > 0 && s.protected).length;
+    const conservedCount = resources.firewall + resources.shield + resources.antivirus;
+    const serverBonus = protectedCount * 100;
+    const resourceBonus = conservedCount * 50;
+    score += serverBonus + resourceBonus;
+    updateHud();
+
+    levelSummaryEl.innerHTML =
+      `Protected Servers Bonus: <strong>+${serverBonus}</strong> (${protectedCount} servers)<br />` +
+      `Conserved Resources Bonus: <strong>+${resourceBonus}</strong> (${conservedCount} left)<br />` +
+      `Total Score: <strong>${score}</strong>`;
+    levelcompleteOverlay.classList.remove('hidden');
+  }
+
+  function startLevel2() {
+    wave = 2;
+    waveTimer = 0;
+    resources = { firewall: 2, shield: 2, antivirus: 2 };
+    selectedResource = null;
+    initServers(2);
+    resourceSprites = [];
+    projectiles = [];
+    enemies = [];
+    levelcompleteOverlay.classList.add('hidden');
+    state = 'playing';
+    lastTime = performance.now();
+    updateHud();
   }
 
   function triggerGameOver() {
@@ -414,11 +448,12 @@
     if (wave > 1 || level1Step === 3) {
       waveTimer += dt;
       if (waveTimer >= 20) {
+        if (wave === 1) {
+          triggerLevelComplete();
+          return;
+        }
         wave += 1;
         waveTimer = 0;
-        if (wave === 2) {
-          initServers(2);
-        }
       }
     }
 
@@ -949,6 +984,7 @@
   });
   resumeBtn.addEventListener('click', togglePause);
   restartBtn.addEventListener('click', startGame);
+  nextLevelBtn.addEventListener('click', startLevel2);
 
   // Initial render
   lastTime = performance.now();
