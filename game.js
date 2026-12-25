@@ -13,12 +13,18 @@
 
   // Overlays & buttons
   const startOverlay = document.getElementById('start-overlay');
+  const instructionsOverlay = document.getElementById('instructions-overlay');
+  const creditsOverlay = document.getElementById('credits-overlay');
   const pauseOverlay = document.getElementById('pause-overlay');
   const gameoverOverlay = document.getElementById('gameover-overlay');
   const finalScoreEl = document.getElementById('final-score');
   const finalWaveEl = document.getElementById('final-wave');
 
   const startBtn = document.getElementById('start-btn');
+  const instructionsBtn = document.getElementById('instructions-btn');
+  const creditsBtn = document.getElementById('credits-btn');
+  const instructionsBackBtn = document.getElementById('instructions-back-btn');
+  const creditsBackBtn = document.getElementById('credits-back-btn');
   const resumeBtn = document.getElementById('resume-btn');
   const restartBtn = document.getElementById('restart-btn');
 
@@ -560,6 +566,22 @@
   });
 
   startBtn.addEventListener('click', startGame);
+  instructionsBtn.addEventListener('click', () => {
+    startOverlay.classList.add('hidden');
+    instructionsOverlay.classList.remove('hidden');
+  });
+  creditsBtn.addEventListener('click', () => {
+    startOverlay.classList.add('hidden');
+    creditsOverlay.classList.remove('hidden');
+  });
+  instructionsBackBtn.addEventListener('click', () => {
+    instructionsOverlay.classList.add('hidden');
+    startOverlay.classList.remove('hidden');
+  });
+  creditsBackBtn.addEventListener('click', () => {
+    creditsOverlay.classList.add('hidden');
+    startOverlay.classList.remove('hidden');
+  });
   resumeBtn.addEventListener('click', togglePause);
   restartBtn.addEventListener('click', startGame);
 

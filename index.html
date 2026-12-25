@@ -36,14 +36,35 @@
       <div id="start-overlay" class="overlay">
         <div class="security-badge">FIREWALL PROTOCOL v2.4</div>
         <h1>SERVER DEFENDER</h1>
-        <p class="subtitle">Protect the central server core from incoming cyber threats.</p>
+        <p class="subtitle">Defend the central server core against incoming waves of viruses, packets, and trojans.</p>
+        <div class="menu-buttons">
+          <button id="start-btn" class="btn">PLAY GAME</button>
+          <button id="instructions-btn" class="btn btn-secondary">INSTRUCTIONS</button>
+          <button id="credits-btn" class="btn btn-secondary">CREDITS</button>
+        </div>
+      </div>
+
+      <div id="instructions-overlay" class="overlay hidden">
+        <div class="security-badge">SYSTEM BRIEFING</div>
+        <h2>INSTRUCTIONS</h2>
         <ul class="controls-list">
           <li><span class="key">Mouse</span> Aim turret</li>
           <li><span class="key">Left Click</span> Fire firewall pulses (hold)</li>
-          <li><span class="key">Space</span> Trigger EMP shockwave</li>
-          <li><span class="key">P / Esc</span> Pause game</li>
+          <li><span class="key">Space</span> Trigger EMP shockwave (10s cooldown)</li>
+          <li><span class="key">P / Esc</span> Pause or resume game</li>
         </ul>
-        <button id="start-btn" class="btn">INITIALIZE DEFENSE</button>
+        <button id="instructions-back-btn" class="btn btn-secondary">BACK TO MENU</button>
+      </div>
+
+      <div id="credits-overlay" class="overlay hidden">
+        <div class="security-badge">SYSADMIN LOG</div>
+        <h2>CREDITS</h2>
+        <p class="subtitle">
+          <strong>Server Defender</strong><br />
+          Built with HTML5 Canvas, CSS3, and Vanilla JavaScript.<br />
+          Cyber-Security Defense Simulation
+        </p>
+        <button id="credits-back-btn" class="btn btn-secondary">BACK TO MENU</button>
       </div>
 
       <div id="pause-overlay" class="overlay hidden">

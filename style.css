@@ -180,26 +180,48 @@ canvas {
   border-radius: 4px;
 }
 
-.btn {
+.menu-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 240px;
   margin-top: 8px;
+}
+
+.btn {
   padding: 12px 28px;
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #050811;
   background: #38bdf8;
-  border: none;
+  border: 1px solid #38bdf8;
   border-radius: 6px;
   cursor: pointer;
-  transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+  transition: transform 0.18s ease, background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
 }
 
 .btn:hover {
   background: #7dd3fc;
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.6);
 }
 
 .btn:active {
   transform: translateY(1px);
+}
+
+.btn-secondary {
+  color: #7dd3fc;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  box-shadow: 0 0 12px rgba(14, 165, 233, 0.12);
+}
+
+.btn-secondary:hover {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.16);
+  border-color: #38bdf8;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
 }
