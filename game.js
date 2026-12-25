@@ -81,6 +81,7 @@
   // Entities
   let servers = [];
   let obstacles = [];
+  let hazards = [];
   let resourceSprites = [];
   let projectiles = [];
   let enemies = [];
@@ -127,6 +128,7 @@
         { x: CENTER_X - 105, y: CENTER_Y - 70, w: 24, h: 48 },
         { x: CENTER_X + 81, y: CENTER_Y + 22, w: 24, h: 48 },
       ];
+      hazards = [];
     } else if (level === 2) {
       servers = [
         { id: 'API-GW', x: CENTER_X - 200, y: CENTER_Y - 90, radius: 22, hp: 100, maxHp: 100, protected: false },
@@ -136,6 +138,10 @@
         { x: CENTER_X - 105, y: CENTER_Y - 65, w: 24, h: 48 },
         { x: CENTER_X + 81, y: CENTER_Y + 17, w: 24, h: 48 },
         { x: CENTER_X - 12, y: CENTER_Y - 120, w: 24, h: 36 },
+      ];
+      hazards = [
+        { x: CENTER_X - 120, y: CENTER_Y - 140, w: 18, h: 56, vx: 0, vy: 110, minY: 80, maxY: canvas.height - 136 },
+        { x: CENTER_X + 102, y: CENTER_Y + 80, w: 18, h: 56, vx: 0, vy: -110, minY: 80, maxY: canvas.height - 136 },
       ];
     } else {
       servers = [
@@ -510,17 +516,27 @@
       spawnTimer = baseInterval * (0.75 + Math.random() * 0.5);
     }
 
-    // Update resource sprites & check collisions with obstacles and target server
+    // Update moving digital hazards
+    for (const h of hazards) {
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      if (h.vy !== 0 && (h.y <= h.minY || h.y >= h.maxY)) {
+        h.vy *= -1;
+        h.y = Math.max(h.minY, Math.min(h.maxY, h.y));
+      }
+    }
+
+    // Update resource sprites & check collisions with obstacles, hazards, and target server
     for (let i = resourceSprites.length - 1; i >= 0; i--) {
       const rs = resourceSprites[i];
       rs.x += rs.vx * dt;
       rs.y += rs.vy * dt;
 
-      // Static obstacle collision
+      // Static obstacle & dynamic hazard collision
       let blocked = false;
-      for (const obs of obstacles) {
+      for (const obs of [...obstacles, ...hazards]) {
         if (circleRectCollide(rs.x, rs.y, rs.radius, obs)) {
-          spawnParticles(rs.x, rs.y, '#f59e0b', 8);
+          spawnParticles(rs.x, rs.y, '#f43f5e', 10);
           resourceSprites.splice(i, 1);
           blocked = true;
           break;
@@ -819,6 +835,7 @@
 
     drawCore();
     drawObstacles();
+    drawHazards();
     for (const rs of resourceSprites) {
       ctx.beginPath();
       ctx.arc(rs.x, rs.y, rs.radius, 0, Math.PI * 2);
@@ -873,6 +890,16 @@
       ctx.lineWidth = 1.5;
       ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
       ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+    }
+  }
+
+  function drawHazards() {
+    for (const h of hazards) {
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+      ctx.strokeStyle = '#f43f5e';
+      ctx.lineWidth = 2;
+      ctx.fillRect(h.x, h.y, h.w, h.h);
+      ctx.strokeRect(h.x, h.y, h.w, h.h);
     }
   }
 
