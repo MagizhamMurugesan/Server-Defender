@@ -127,6 +127,16 @@
         { x: CENTER_X - 105, y: CENTER_Y - 70, w: 24, h: 48 },
         { x: CENTER_X + 81, y: CENTER_Y + 22, w: 24, h: 48 },
       ];
+    } else if (level === 2) {
+      servers = [
+        { id: 'API-GW', x: CENTER_X - 200, y: CENTER_Y - 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+        { id: 'DATA-VAULT', x: CENTER_X + 200, y: CENTER_Y + 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+      ];
+      obstacles = [
+        { x: CENTER_X - 105, y: CENTER_Y - 65, w: 24, h: 48 },
+        { x: CENTER_X + 81, y: CENTER_Y + 17, w: 24, h: 48 },
+        { x: CENTER_X - 12, y: CENTER_Y - 120, w: 24, h: 36 },
+      ];
     } else {
       servers = [
         { id: 'AUTH-DB', x: CENTER_X - 180, y: CENTER_Y - 120, radius: 22, hp: 100, maxHp: 100, protected: true },
@@ -205,7 +215,7 @@
   function startLevel2() {
     wave = 2;
     waveTimer = 0;
-    resources = { firewall: 2, shield: 2, antivirus: 2 };
+    resources = { firewall: 1, shield: 1, antivirus: 1 };
     selectedResource = null;
     initServers(2);
     resourceSprites = [];
@@ -238,6 +248,16 @@
     } else if (edge === 2) {
       x = Math.random() * canvas.width;
       y = canvas.height + margin;
+    } else if (level === 2) {
+      servers = [
+        { id: 'API-GW', x: CENTER_X - 200, y: CENTER_Y - 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+        { id: 'DATA-VAULT', x: CENTER_X + 200, y: CENTER_Y + 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+      ];
+      obstacles = [
+        { x: CENTER_X - 105, y: CENTER_Y - 65, w: 24, h: 48 },
+        { x: CENTER_X + 81, y: CENTER_Y + 17, w: 24, h: 48 },
+        { x: CENTER_X - 12, y: CENTER_Y - 120, w: 24, h: 36 },
+      ];
     } else {
       x = -margin;
       y = Math.random() * canvas.height;
@@ -340,6 +360,16 @@
       healthFill.style.background = 'linear-gradient(90deg, #10b981, #34d399)';
     } else if (hpPct > 25) {
       healthFill.style.background = 'linear-gradient(90deg, #d97706, #f59e0b)';
+    } else if (level === 2) {
+      servers = [
+        { id: 'API-GW', x: CENTER_X - 200, y: CENTER_Y - 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+        { id: 'DATA-VAULT', x: CENTER_X + 200, y: CENTER_Y + 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+      ];
+      obstacles = [
+        { x: CENTER_X - 105, y: CENTER_Y - 65, w: 24, h: 48 },
+        { x: CENTER_X + 81, y: CENTER_Y + 17, w: 24, h: 48 },
+        { x: CENTER_X - 12, y: CENTER_Y - 120, w: 24, h: 36 },
+      ];
     } else {
       healthFill.style.background = 'linear-gradient(90deg, #e11d48, #f43f5e)';
     }
@@ -361,6 +391,16 @@
     if (core.empCooldown <= 0) {
       empText.textContent = 'READY';
       empText.className = 'hud-value ready';
+    } else if (level === 2) {
+      servers = [
+        { id: 'API-GW', x: CENTER_X - 200, y: CENTER_Y - 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+        { id: 'DATA-VAULT', x: CENTER_X + 200, y: CENTER_Y + 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+      ];
+      obstacles = [
+        { x: CENTER_X - 105, y: CENTER_Y - 65, w: 24, h: 48 },
+        { x: CENTER_X + 81, y: CENTER_Y + 17, w: 24, h: 48 },
+        { x: CENTER_X - 12, y: CENTER_Y - 120, w: 24, h: 36 },
+      ];
     } else {
       empText.textContent = `${Math.ceil(core.empCooldown)}s`;
       empText.className = 'hud-value cooldown';
@@ -454,6 +494,9 @@
         }
         wave += 1;
         waveTimer = 0;
+        if (wave === 3) {
+          initServers(3);
+        }
       }
     }
 
@@ -796,7 +839,17 @@
         msg = 'STEP 1: Select Firewall [1] and click AUTH-DB to protect it!';
       } else if (level1Step === 2) {
         msg = 'STEP 2: Select Shield [2] and click WEB-01 to fortify it!';
-      } else {
+      } else if (level === 2) {
+      servers = [
+        { id: 'API-GW', x: CENTER_X - 200, y: CENTER_Y - 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+        { id: 'DATA-VAULT', x: CENTER_X + 200, y: CENTER_Y + 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+      ];
+      obstacles = [
+        { x: CENTER_X - 105, y: CENTER_Y - 65, w: 24, h: 48 },
+        { x: CENTER_X + 81, y: CENTER_Y + 17, w: 24, h: 48 },
+        { x: CENTER_X - 12, y: CENTER_Y - 120, w: 24, h: 36 },
+      ];
+    } else {
         msg = 'GREAT! Defend the servers until Level 2 begins!';
       }
       ctx.save();
@@ -853,6 +906,16 @@
     } else if (s.protected) {
       ctx.strokeStyle = 'rgba(52, 211, 153, 0.75)';
       ctx.lineWidth = 2.5;
+    } else if (level === 2) {
+      servers = [
+        { id: 'API-GW', x: CENTER_X - 200, y: CENTER_Y - 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+        { id: 'DATA-VAULT', x: CENTER_X + 200, y: CENTER_Y + 90, radius: 22, hp: 100, maxHp: 100, protected: false },
+      ];
+      obstacles = [
+        { x: CENTER_X - 105, y: CENTER_Y - 65, w: 24, h: 48 },
+        { x: CENTER_X + 81, y: CENTER_Y + 17, w: 24, h: 48 },
+        { x: CENTER_X - 12, y: CENTER_Y - 120, w: 24, h: 36 },
+      ];
     } else {
       ctx.setLineDash([5, 4]);
       ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
