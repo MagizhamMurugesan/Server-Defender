@@ -41,6 +41,7 @@
 
   // Input state
   const mouse = { x: CENTER_X, y: CENTER_Y - 100, down: false };
+  const keys = {};
 
   // Server Core
   const core = {
@@ -544,8 +545,10 @@
   // Event listeners
   canvas.addEventListener('mousemove', (e) => {
     const rect = canvas.getBoundingClientRect();
-    mouse.x = e.clientX - rect.left;
-    mouse.y = e.clientY - rect.top;
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    mouse.x = (e.clientX - rect.left) * scaleX;
+    mouse.y = (e.clientY - rect.top) * scaleY;
   });
 
   canvas.addEventListener('mousedown', (e) => {
@@ -557,12 +560,17 @@
   });
 
   window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
     if (e.code === 'Space') {
       e.preventDefault();
       triggerEmp();
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
       togglePause();
     }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
   });
 
   startBtn.addEventListener('click', startGame);
