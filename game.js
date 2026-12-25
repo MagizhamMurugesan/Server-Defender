@@ -44,6 +44,76 @@
   const resumeBtn = document.getElementById('resume-btn');
   const restartBtn = document.getElementById('restart-btn');
   const nextLevelBtn = document.getElementById('next-level-btn');
+  const muteBtn = document.getElementById('mute-btn');
+
+  // Web Audio API Sound Manager
+  const Sound = (() => {
+    let ctxAudio = null;
+    let muted = false;
+    let musicInterval = null;
+    let step = 0;
+
+    function ensureCtx() {
+      if (!ctxAudio) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) ctxAudio = new AudioCtx();
+      }
+      if (ctxAudio && ctxAudio.state === 'suspended') {
+        ctxAudio.resume();
+      }
+      return ctxAudio;
+    }
+
+    function playTone(freq, duration, type = 'sine', vol = 0.12, endFreq = null) {
+      if (muted) return;
+      const ac = ensureCtx();
+      if (!ac) return;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ac.currentTime);
+      if (endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, ac.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(vol, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start();
+      osc.stop(ac.currentTime + duration);
+    }
+
+    return {
+      playClick: () => playTone(620, 0.06, 'triangle', 0.08),
+      playSelect: () => playTone(520, 0.1, 'sine', 0.1, 780),
+      playProtect: () => {
+        playTone(440, 0.12, 'sine', 0.1);
+        setTimeout(() => playTone(660, 0.16, 'sine', 0.1), 70);
+      },
+      playCollision: () => playTone(180, 0.14, 'sawtooth', 0.09, 80),
+      playLevelComplete: () => {
+        playTone(523, 0.12, 'triangle', 0.12);
+        setTimeout(() => playTone(659, 0.12, 'triangle', 0.12), 100);
+        setTimeout(() => playTone(784, 0.22, 'triangle', 0.12), 200);
+      },
+      playGameOver: () => playTone(320, 0.45, 'sawtooth', 0.12, 90),
+      startMusic: () => {
+        if (musicInterval) return;
+        const notes = [110, 110, 146.8, 130.8, 110, 110, 164.8, 146.8];
+        musicInterval = setInterval(() => {
+          if (!muted && state === 'playing') {
+            playTone(notes[step % notes.length], 0.18, 'triangle', 0.035);
+            step++;
+          }
+        }, 280);
+      },
+      toggleMute: () => {
+        muted = !muted;
+        muteBtn.textContent = muted ? 'SOUND: OFF' : 'SOUND: ON';
+        muteBtn.classList.toggle('empty', muted);
+      },
+    };
+  })();
 
   const CENTER_X = canvas.width / 2;
   const CENTER_Y = canvas.height / 2;
@@ -183,6 +253,8 @@
   }
 
   function startGame() {
+    Sound.playClick();
+    Sound.startMusic();
     resetGame();
     state = 'playing';
     startOverlay.classList.add('hidden');
@@ -203,6 +275,7 @@
   }
 
   function triggerLevelComplete() {
+    Sound.playLevelComplete();
     state = 'levelcomplete';
     const protectedCount = servers.filter((s) => s.hp > 0 && s.protected).length;
     const conservedCount = resources.firewall + resources.shield + resources.antivirus;
@@ -242,6 +315,7 @@
   }
 
   function triggerGameOver() {
+    Sound.playGameOver();
     state = 'gameover';
     finalScoreEl.textContent = score;
     finalWaveEl.textContent = wave;
@@ -429,6 +503,7 @@
 
   function selectResource(type) {
     if (resources[type] <= 0) return;
+    Sound.playSelect();
     selectedResource = selectedResource === type ? null : type;
     updateHud();
   }
@@ -541,6 +616,7 @@
       let blocked = false;
       for (const obs of [...obstacles, ...hazards]) {
         if (circleRectCollide(rs.x, rs.y, rs.radius, obs)) {
+          Sound.playCollision();
           score = Math.max(0, score - 25);
           spawnParticles(rs.x, rs.y, '#f43f5e', 10);
           resourceSprites.splice(i, 1);
@@ -562,6 +638,7 @@
           s.hp = Math.min(s.maxHp, s.hp + 60);
         }
         score += 50;
+        Sound.playProtect();
         spawnParticles(s.x, s.y, rs.color, 14);
         resourceSprites.splice(i, 1);
       }
@@ -1062,6 +1139,7 @@
   resButtons.shield.addEventListener('click', () => selectResource('shield'));
   resButtons.antivirus.addEventListener('click', () => selectResource('antivirus'));
 
+  muteBtn.addEventListener('click', () => Sound.toggleMute());
   startBtn.addEventListener('click', startGame);
   instructionsBtn.addEventListener('click', () => {
     startOverlay.classList.add('hidden');
