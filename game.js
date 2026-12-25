@@ -111,20 +111,40 @@
     },
   };
 
-  function initServers() {
-    servers = [
-      { id: 'AUTH-DB', x: CENTER_X - 180, y: CENTER_Y - 120, radius: 22, hp: 100, maxHp: 100, protected: true },
-      { id: 'WEB-01', x: CENTER_X + 180, y: CENTER_Y - 120, radius: 22, hp: 100, maxHp: 100, protected: false },
-      { id: 'API-GW', x: CENTER_X - 180, y: CENTER_Y + 120, radius: 22, hp: 100, maxHp: 100, protected: false },
-      { id: 'DATA-VAULT', x: CENTER_X + 180, y: CENTER_Y + 120, radius: 22, hp: 100, maxHp: 100, protected: true },
-    ];
+  // Level 1 two-step tutorial state
+  let level1Step = 1; // 1: protect AUTH-DB, 2: protect WEB-01, 3: complete
+
+  function initServers(level = 1) {
+    if (level === 1) {
+      level1Step = 1;
+      servers = [
+        { id: 'AUTH-DB', x: CENTER_X - 200, y: CENTER_Y, radius: 22, hp: 100, maxHp: 100, protected: false },
+      ];
+      obstacles = [
+        { x: CENTER_X - 105, y: CENTER_Y - 70, w: 24, h: 48 },
+        { x: CENTER_X + 81, y: CENTER_Y + 22, w: 24, h: 48 },
+      ];
+    } else {
+      servers = [
+        { id: 'AUTH-DB', x: CENTER_X - 180, y: CENTER_Y - 120, radius: 22, hp: 100, maxHp: 100, protected: true },
+        { id: 'WEB-01', x: CENTER_X + 180, y: CENTER_Y - 120, radius: 22, hp: 100, maxHp: 100, protected: false },
+        { id: 'API-GW', x: CENTER_X - 180, y: CENTER_Y + 120, radius: 22, hp: 100, maxHp: 100, protected: false },
+        { id: 'DATA-VAULT', x: CENTER_X + 180, y: CENTER_Y + 120, radius: 22, hp: 100, maxHp: 100, protected: true },
+      ];
+      obstacles = [
+        { x: CENTER_X - 95, y: CENTER_Y - 65, w: 24, h: 48 },
+        { x: CENTER_X + 71, y: CENTER_Y - 65, w: 24, h: 48 },
+        { x: CENTER_X - 95, y: CENTER_Y + 17, w: 24, h: 48 },
+        { x: CENTER_X + 71, y: CENTER_Y + 17, w: 24, h: 48 },
+      ];
+    }
   }
 
   function resetGame() {
     score = 0;
     wave = 1;
     waveTimer = 0;
-    spawnTimer = 0.5;
+    spawnTimer = 1.5;
 
     core.hp = core.maxHp;
     core.fireCooldown = 0;
@@ -133,13 +153,7 @@
     resources = { firewall: 2, shield: 2, antivirus: 2 };
     selectedResource = null;
 
-    initServers();
-    obstacles = [
-      { x: CENTER_X - 95, y: CENTER_Y - 65, w: 24, h: 48 },
-      { x: CENTER_X + 71, y: CENTER_Y - 65, w: 24, h: 48 },
-      { x: CENTER_X - 95, y: CENTER_Y + 17, w: 24, h: 48 },
-      { x: CENTER_X + 71, y: CENTER_Y + 17, w: 24, h: 48 },
-    ];
+    initServers(1);
     resourceSprites = [];
     projectiles = [];
     enemies = [];
@@ -378,18 +392,43 @@
       core.fireCooldown = core.fireRate;
     }
 
-    // Wave progression (every 20 seconds)
-    waveTimer += dt;
-    if (waveTimer >= 20) {
-      wave += 1;
-      waveTimer = 0;
+    // Level 1 two-step progression
+    if (wave === 1) {
+      if (level1Step === 1 && servers[0] && servers[0].protected) {
+        level1Step = 2;
+        servers.push({
+          id: 'WEB-01',
+          x: CENTER_X + 200,
+          y: CENTER_Y,
+          radius: 22,
+          hp: 100,
+          maxHp: 100,
+          protected: false,
+        });
+      } else if (level1Step === 2 && servers[1] && servers[1].protected) {
+        level1Step = 3;
+      }
     }
 
-    // Enemy spawning
+    // Wave progression (every 20s after Level 1 tutorial is complete)
+    if (wave > 1 || level1Step === 3) {
+      waveTimer += dt;
+      if (waveTimer >= 20) {
+        wave += 1;
+        waveTimer = 0;
+        if (wave === 2) {
+          initServers(2);
+        }
+      }
+    }
+
+    // Enemy spawning (gentle in Level 1)
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
-      spawnEnemy();
-      const baseInterval = Math.max(0.32, 1.4 - (wave - 1) * 0.12);
+      if (wave > 1 || level1Step >= 2) {
+        spawnEnemy();
+      }
+      const baseInterval = wave === 1 ? 2.4 : Math.max(0.32, 1.4 - (wave - 1) * 0.12);
       spawnTimer = baseInterval * (0.75 + Math.random() * 0.5);
     }
 
@@ -713,6 +752,29 @@
     }
     for (const s of servers) {
       drawServerSprite(s);
+    }
+
+    // Level 1 on-screen tutorial banner
+    if (wave === 1 && state === 'playing') {
+      let msg = '';
+      if (level1Step === 1) {
+        msg = 'STEP 1: Select Firewall [1] and click AUTH-DB to protect it!';
+      } else if (level1Step === 2) {
+        msg = 'STEP 2: Select Shield [2] and click WEB-01 to fortify it!';
+      } else {
+        msg = 'GREAT! Defend the servers until Level 2 begins!';
+      }
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.fillRect(CENTER_X - 250, 16, 500, 32);
+      ctx.strokeRect(CENTER_X - 250, 16, 500, 32);
+      ctx.font = 'bold 13px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#7dd3fc';
+      ctx.textAlign = 'center';
+      ctx.fillText(msg, CENTER_X, 37);
+      ctx.restore();
     }
   }
 
