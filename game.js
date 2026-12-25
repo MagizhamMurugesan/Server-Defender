@@ -58,6 +58,7 @@
   };
 
   // Entities
+  let servers = [];
   let projectiles = [];
   let enemies = [];
   let particles = [];
@@ -90,6 +91,15 @@
     },
   };
 
+  function initServers() {
+    servers = [
+      { id: 'AUTH-DB', x: CENTER_X - 180, y: CENTER_Y - 120, radius: 22, hp: 100, maxHp: 100, protected: true },
+      { id: 'WEB-01', x: CENTER_X + 180, y: CENTER_Y - 120, radius: 22, hp: 100, maxHp: 100, protected: false },
+      { id: 'API-GW', x: CENTER_X - 180, y: CENTER_Y + 120, radius: 22, hp: 100, maxHp: 100, protected: false },
+      { id: 'DATA-VAULT', x: CENTER_X + 180, y: CENTER_Y + 120, radius: 22, hp: 100, maxHp: 100, protected: true },
+    ];
+  }
+
   function resetGame() {
     score = 0;
     wave = 1;
@@ -100,6 +110,7 @@
     core.fireCooldown = 0;
     core.empCooldown = 0;
 
+    initServers();
     projectiles = [];
     enemies = [];
     particles = [];
@@ -314,9 +325,38 @@
     // Update enemies & collisions
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
-      const angle = Math.atan2(core.y - e.y, core.x - e.x);
+
+      // Target nearest alive satellite server if close, otherwise central core
+      let target = core;
+      let minDist = Math.hypot(core.x - e.x, core.y - e.y);
+      for (const s of servers) {
+        if (s.hp <= 0) continue;
+        const d = Math.hypot(s.x - e.x, s.y - e.y);
+        if (d < minDist) {
+          minDist = d;
+          target = s;
+        }
+      }
+
+      const angle = Math.atan2(target.y - e.y, target.x - e.x);
       e.x += Math.cos(angle) * e.speed * dt;
       e.y += Math.sin(angle) * e.speed * dt;
+
+      // Check collision with satellite servers
+      let hitServer = false;
+      for (const s of servers) {
+        if (s.hp <= 0) continue;
+        const distToServer = Math.hypot(e.x - s.x, e.y - s.y);
+        if (distToServer < e.radius + e.radius) {
+          const dmg = s.protected ? Math.ceil(e.damage * 0.5) : e.damage;
+          s.hp = Math.max(0, s.hp - dmg);
+          spawnParticles(e.x, e.y, e.color, 12);
+          enemies.splice(i, 1);
+          hitServer = true;
+          break;
+        }
+      }
+      if (hitServer) continue;
 
       // Check collision with core
       const distToCore = Math.hypot(e.x - core.x, e.y - core.y);
@@ -528,6 +568,70 @@
     ctx.globalAlpha = 1;
 
     drawCore();
+    for (const s of servers) {
+      drawServerSprite(s);
+    }
+  }
+
+  function drawServerSprite(s) {
+    const alive = s.hp > 0;
+    const hpPct = Math.max(0, s.hp / s.maxHp);
+
+    ctx.save();
+    ctx.translate(s.x, s.y);
+
+    // Protection aura: solid cyan/emerald shield vs dashed amber/red exposed ring
+    ctx.beginPath();
+    ctx.arc(0, 0, s.radius + 7, 0, Math.PI * 2);
+    if (!alive) {
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.3)';
+      ctx.lineWidth = 1.5;
+    } else if (s.protected) {
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.75)';
+      ctx.lineWidth = 2.5;
+    } else {
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+      ctx.lineWidth = 2;
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Server chassis
+    ctx.fillStyle = alive ? '#0f172a' : '#1e293b';
+    ctx.strokeStyle = !alive ? '#475569' : s.protected ? '#34d399' : '#f59e0b';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-16, -18, 32, 36);
+    ctx.strokeRect(-16, -18, 32, 36);
+
+    // Server blade lines & status LEDs
+    for (let row = 0; row < 3; row++) {
+      const ry = -12 + row * 10;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-11, ry, 22, 6);
+      ctx.fillStyle = !alive ? '#475569' : s.protected ? '#34d399' : '#f59e0b';
+      ctx.fillRect(-9, ry + 1.5, 3, 3);
+    }
+
+    // Health bar above server
+    const barW = 36;
+    const barH = 4;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-barW / 2, -s.radius - 14, barW, barH);
+    ctx.fillStyle = hpPct > 0.5 ? '#34d399' : hpPct > 0.25 ? '#f59e0b' : '#f43f5e';
+    ctx.fillRect(-barW / 2, -s.radius - 14, barW * hpPct, barH);
+
+    // Server label & protection status below server
+    ctx.font = 'bold 10px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = alive ? '#e2e8f0' : '#64748b';
+    ctx.fillText(s.id, 0, s.radius + 18);
+
+    ctx.font = 'bold 9px "Segoe UI", sans-serif';
+    ctx.fillStyle = !alive ? '#f43f5e' : s.protected ? '#34d399' : '#f59e0b';
+    ctx.fillText(!alive ? 'OFFLINE' : s.protected ? 'PROTECTED' : 'EXPOSED', 0, s.radius + 29);
+
+    ctx.restore();
   }
 
   function gameLoop(timestamp) {
