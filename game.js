@@ -75,6 +75,8 @@
 
   // Entities
   let servers = [];
+  let obstacles = [];
+  let resourceSprites = [];
   let projectiles = [];
   let enemies = [];
   let particles = [];
@@ -130,6 +132,13 @@
     selectedResource = null;
 
     initServers();
+    obstacles = [
+      { x: CENTER_X - 95, y: CENTER_Y - 65, w: 24, h: 48 },
+      { x: CENTER_X + 71, y: CENTER_Y - 65, w: 24, h: 48 },
+      { x: CENTER_X - 95, y: CENTER_Y + 17, w: 24, h: 48 },
+      { x: CENTER_X + 71, y: CENTER_Y + 17, w: 24, h: 48 },
+    ];
+    resourceSprites = [];
     projectiles = [];
     enemies = [];
     particles = [];
@@ -309,23 +318,34 @@
     updateHud();
   }
 
+  function circleRectCollide(cx, cy, cr, rect) {
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    return Math.hypot(cx - closestX, cy - closestY) < cr;
+  }
+
   function assignResourceToServer(server) {
     if (!selectedResource || resources[selectedResource] <= 0 || server.hp <= 0) {
       return false;
     }
 
-    resources[selectedResource] -= 1;
-    if (selectedResource === 'firewall') {
-      server.protected = true;
-    } else if (selectedResource === 'shield') {
-      server.protected = true;
-      server.hp = Math.min(server.maxHp, server.hp + 40);
-    } else if (selectedResource === 'antivirus') {
-      server.hp = Math.min(server.maxHp, server.hp + 60);
-      spawnParticles(server.x, server.y, '#34d399', 14);
-    }
+    const type = selectedResource;
+    resources[type] -= 1;
 
-    if (resources[selectedResource] <= 0) {
+    const angle = Math.atan2(server.y - core.y, server.x - core.x);
+    const speed = 360;
+    resourceSprites.push({
+      x: core.x,
+      y: core.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: 8,
+      type,
+      targetServer: server,
+      color: type === 'firewall' ? '#38bdf8' : type === 'shield' ? '#34d399' : '#a855f7',
+    });
+
+    if (resources[type] <= 0) {
       selectedResource = null;
     }
     updateHud();
@@ -360,11 +380,57 @@
       spawnTimer = baseInterval * (0.75 + Math.random() * 0.5);
     }
 
+    // Update resource sprites & check collisions with obstacles and target server
+    for (let i = resourceSprites.length - 1; i >= 0; i--) {
+      const rs = resourceSprites[i];
+      rs.x += rs.vx * dt;
+      rs.y += rs.vy * dt;
+
+      // Static obstacle collision
+      let blocked = false;
+      for (const obs of obstacles) {
+        if (circleRectCollide(rs.x, rs.y, rs.radius, obs)) {
+          spawnParticles(rs.x, rs.y, '#f59e0b', 8);
+          resourceSprites.splice(i, 1);
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
+
+      // Target server collision -> complete allocation & update protection status
+      const s = rs.targetServer;
+      if (s.hp > 0 && Math.hypot(rs.x - s.x, rs.y - s.y) <= rs.radius + s.radius) {
+        if (rs.type === 'firewall') {
+          s.protected = true;
+        } else if (rs.type === 'shield') {
+          s.protected = true;
+          s.hp = Math.min(s.maxHp, s.hp + 40);
+        } else if (rs.type === 'antivirus') {
+          s.hp = Math.min(s.maxHp, s.hp + 60);
+        }
+        spawnParticles(s.x, s.y, rs.color, 14);
+        resourceSprites.splice(i, 1);
+      }
+    }
+
     // Update projectiles
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+
+      // Static obstacle collision for projectiles
+      let hitObs = false;
+      for (const obs of obstacles) {
+        if (circleRectCollide(p.x, p.y, p.radius, obs)) {
+          spawnParticles(p.x, p.y, '#38bdf8', 3);
+          projectiles.splice(i, 1);
+          hitObs = true;
+          break;
+        }
+      }
+      if (hitObs) continue;
 
       if (
         p.x < -20 ||
@@ -622,8 +688,28 @@
     ctx.globalAlpha = 1;
 
     drawCore();
+    drawObstacles();
+    for (const rs of resourceSprites) {
+      ctx.beginPath();
+      ctx.arc(rs.x, rs.y, rs.radius, 0, Math.PI * 2);
+      ctx.fillStyle = rs.color;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.stroke();
+    }
     for (const s of servers) {
       drawServerSprite(s);
+    }
+  }
+
+  function drawObstacles() {
+    for (const obs of obstacles) {
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+      ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
     }
   }
 
