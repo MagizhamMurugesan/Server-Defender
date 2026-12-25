@@ -11,6 +11,18 @@
   const scoreText = document.getElementById('score-text');
   const empText = document.getElementById('emp-text');
 
+  // Resource HUD elements
+  const resButtons = {
+    firewall: document.getElementById('res-firewall'),
+    shield: document.getElementById('res-shield'),
+    antivirus: document.getElementById('res-antivirus'),
+  };
+  const resCounts = {
+    firewall: document.getElementById('count-firewall'),
+    shield: document.getElementById('count-shield'),
+    antivirus: document.getElementById('count-antivirus'),
+  };
+
   // Overlays & buttons
   const startOverlay = document.getElementById('start-overlay');
   const instructionsOverlay = document.getElementById('instructions-overlay');
@@ -56,6 +68,10 @@
     empCooldown: 0,
     empMaxCooldown: 10,
   };
+
+  // Security resources
+  let resources = { firewall: 2, shield: 2, antivirus: 2 };
+  let selectedResource = null;
 
   // Entities
   let servers = [];
@@ -109,6 +125,9 @@
     core.hp = core.maxHp;
     core.fireCooldown = 0;
     core.empCooldown = 0;
+
+    resources = { firewall: 2, shield: 2, antivirus: 2 };
+    selectedResource = null;
 
     initServers();
     projectiles = [];
@@ -276,6 +295,41 @@
       empText.textContent = `${Math.ceil(core.empCooldown)}s`;
       empText.className = 'hud-value cooldown';
     }
+
+    for (const key of ['firewall', 'shield', 'antivirus']) {
+      resCounts[key].textContent = resources[key];
+      resButtons[key].classList.toggle('active', selectedResource === key);
+      resButtons[key].classList.toggle('empty', resources[key] <= 0);
+    }
+  }
+
+  function selectResource(type) {
+    if (resources[type] <= 0) return;
+    selectedResource = selectedResource === type ? null : type;
+    updateHud();
+  }
+
+  function assignResourceToServer(server) {
+    if (!selectedResource || resources[selectedResource] <= 0 || server.hp <= 0) {
+      return false;
+    }
+
+    resources[selectedResource] -= 1;
+    if (selectedResource === 'firewall') {
+      server.protected = true;
+    } else if (selectedResource === 'shield') {
+      server.protected = true;
+      server.hp = Math.min(server.maxHp, server.hp + 40);
+    } else if (selectedResource === 'antivirus') {
+      server.hp = Math.min(server.maxHp, server.hp + 60);
+      spawnParticles(server.x, server.y, '#34d399', 14);
+    }
+
+    if (resources[selectedResource] <= 0) {
+      selectedResource = null;
+    }
+    updateHud();
+    return true;
   }
 
   function update(dt) {
@@ -656,7 +710,21 @@
   });
 
   canvas.addEventListener('mousedown', (e) => {
-    if (e.button === 0) mouse.down = true;
+    if (e.button !== 0) return;
+
+    if (state === 'playing' && selectedResource) {
+      const rect = canvas.getBoundingClientRect();
+      const clickX = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const clickY = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+      for (const s of servers) {
+        if (Math.hypot(clickX - s.x, clickY - s.y) <= s.radius + 10) {
+          if (assignResourceToServer(s)) return;
+        }
+      }
+    }
+
+    mouse.down = true;
   });
 
   window.addEventListener('mouseup', (e) => {
@@ -670,12 +738,22 @@
       triggerEmp();
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
       togglePause();
+    } else if (e.code === 'Digit1') {
+      selectResource('firewall');
+    } else if (e.code === 'Digit2') {
+      selectResource('shield');
+    } else if (e.code === 'Digit3') {
+      selectResource('antivirus');
     }
   });
 
   window.addEventListener('keyup', (e) => {
     keys[e.code] = false;
   });
+
+  resButtons.firewall.addEventListener('click', () => selectResource('firewall'));
+  resButtons.shield.addEventListener('click', () => selectResource('shield'));
+  resButtons.antivirus.addEventListener('click', () => selectResource('antivirus'));
 
   startBtn.addEventListener('click', startGame);
   instructionsBtn.addEventListener('click', () => {

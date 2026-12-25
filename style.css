@@ -71,6 +71,47 @@ body {
   color: #f59e0b;
 }
 
+.resource-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: rgba(10, 17, 34, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 8px;
+}
+
+.resource-btn {
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.resource-btn:hover:not(.empty) {
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.resource-btn.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+  color: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.resource-btn.empty {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .health-bar {
   width: 140px;
   height: 12px;
